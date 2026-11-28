@@ -187,10 +187,12 @@ let convert () =
             PassageBody.shows
             NewlineType.Lf
     )
-    |> Result.iter (fun content ->
+    |> Result.defaultWith (
+        failwithf "Error: %A"
+    )
+    |> fun content ->
         let path = "Александр.twee"
         System.IO.File.WriteAllText(path, content)
-    )
 
 let duplicates () =
     Document.parseFile @"src/Александр.txt"
