@@ -164,7 +164,7 @@ let bookName = "Александр"
 let bookSlogan = "Как бороться с тиранами,<br>но случайно стать одним из них"
 let author = "Пётр Прокошев"
 
-let convert () =
+let convert pageSize path =
     Document.parseFile @"src/Александр.txt"
     |> Result.map (fun (result, _, _) -> result)
     |> Result.map Document.toTwine
@@ -178,7 +178,7 @@ let convert () =
             gbFrontCover bookName bookSlogan author
             storyTitle bookName
             storyData "Start"
-            gbSettings PageSize.A4P
+            gbSettings pageSize
             yield! document
         ]
     )
@@ -191,7 +191,6 @@ let convert () =
         failwithf "Error: %A"
     )
     |> fun content ->
-        let path = "Александр.twee"
         System.IO.File.WriteAllText(path, content)
 
 let duplicates () =
@@ -210,4 +209,6 @@ let duplicates () =
         |> printfn "%s"
     )
 
-convert ()
+do
+    convert PageSize.A4P "Александр-A4P.twee"
+    convert PageSize.A5 "Александр-A5.twee"
