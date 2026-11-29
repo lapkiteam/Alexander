@@ -56,6 +56,9 @@ let downloadPdf outputPdf (http: HttpClient) =
     use outputStream = File.Create outputPdf
     responseStream.CopyToAsync outputStream |> getResult'
 
+let convert sdf =
+    sdf
+
 do
     try
         let scriptDir = __SOURCE_DIRECTORY__
@@ -94,8 +97,14 @@ do
         handler.AllowAutoRedirect <- true
 
         use http = new HttpClient(handler)
-        http.DefaultRequestHeaders.Add("Origin", "https://gordianbook.art")
-        http.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://gordianbook.art/load-json") |> ignore
+        http.DefaultRequestHeaders.Add(
+            "Origin",
+            "https://gordianbook.art"
+        )
+        http.DefaultRequestHeaders.TryAddWithoutValidation(
+            "Referer",
+            "https://gordianbook.art/load-json"
+        ) |> ignore
 
         printfn "[1/3] Fetching session from https://gordianbook.art/load-json ..."
 
