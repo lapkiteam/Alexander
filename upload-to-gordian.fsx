@@ -19,7 +19,7 @@ let fetchSession (http: HttpClient) =
         |> getResult
     response.EnsureSuccessStatusCode() |> ignore
 
-let upload (http: HttpClient) inputTwee =
+let upload inputTwee (http: HttpClient) =
     use form = new MultipartFormDataContent()
     form.Add(new StringContent "import-json", "mode")
     form.Add(new StringContent "", "story-json")
@@ -41,7 +41,7 @@ let upload (http: HttpClient) inputTwee =
         eprintfn "Warning: upload returned HTTP %d (continuing to try download)..."
             (int response.StatusCode)
 
-let downloadPdf (http: HttpClient) outputPdf =
+let downloadPdf outputPdf (http: HttpClient) =
     use response =
         http.GetAsync(
             "https://gordianbook.art/pdf",
@@ -103,14 +103,14 @@ do
 
         printfn "[2/3] Uploading '%s' to https://gordianbook.art/gordian.php ..." inputTwee
         try
-            upload http inputTwee
+            upload inputTwee http
         with ex ->
             eprintfn "Warning: upload failed: %s (continuing to try download)..."
                 ex.Message
 
         printfn "[3/3] Downloading PDF from https://gordianbook.art/pdf ..."
 
-        downloadPdf http outputPdf
+        downloadPdf outputPdf http
 
         if File.Exists outputPdf then
             printfn "Done: %s" outputPdf
