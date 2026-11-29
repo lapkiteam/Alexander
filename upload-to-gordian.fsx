@@ -1,25 +1,10 @@
 #!/usr/bin/env -S dotnet fsi
 
 open System
-open System.Diagnostics
 open System.IO
-
-let runProcess (fileName: string) (args: string list) (workingDir: string option) : int =
-    let psi = ProcessStartInfo()
-    psi.FileName <- fileName
-    for a in args do
-        psi.ArgumentList.Add(a)
-    psi.UseShellExecute <- false
-    psi.RedirectStandardOutput <- true
-    psi.RedirectStandardError <- true
-    match workingDir with
-    | Some wd -> psi.WorkingDirectory <- wd
-    | None -> ()
-    use p = Process.Start(psi)
-    p.StandardOutput.ReadToEnd() |> ignore
-    p.StandardError.ReadToEnd() |> ignore
-    p.WaitForExit()
-    p.ExitCode
+open System.Net
+open System.Net.Http
+open System.Net.Http.Headers
 
 do
     try
@@ -32,70 +17,70 @@ do
 
         let inputTwee =
             match argsList with
-            | x :: _ -> if Path.IsPathRooted(x) then x else Path.Combine(scriptDir, x)
-            | [] -> Path.Combine(scriptDir, "Александр-A4P.twee")
+            | x :: _ ->
+                if Path.IsPathRooted x then
+                    x
+                else
+                    Path.Combine(scriptDir, x)
+            | [] ->
+                Path.Combine(scriptDir, "Александр-A4P.twee")
 
         let outputPdf =
             match argsList with
-            | _ :: y :: _ -> if Path.IsPathRooted(y) then y else Path.Combine(scriptDir, y)
-            | _ -> Path.Combine(scriptDir, "Александр-gordian.pdf")
+            | _ :: y :: _ ->
+                if Path.IsPathRooted y then
+                    y
+                else
+                    Path.Combine(scriptDir, y)
+            | _ ->
+                Path.Combine(scriptDir, "Александр-gordian.pdf")
 
-        if not (File.Exists(inputTwee)) then
+        if not (File.Exists inputTwee) then
             eprintfn "Error: input file not found: %s" inputTwee
-            Environment.Exit(1)
+            Environment.Exit 1
 
-        let cookieJar = Path.GetTempFileName()
+        let handler = new HttpClientHandler()
+        handler.CookieContainer <- CookieContainer()
+        handler.AllowAutoRedirect <- true
+
+        use http = new HttpClient(handler)
+        http.DefaultRequestHeaders.Add("Origin", "https://gordianbook.art")
+        http.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://gordianbook.art/load-json") |> ignore
+
+        printfn "[1/3] Fetching session from https://gordianbook.art/load-json ..."
+        use response1 = http.GetAsync("https://gordianbook.art/load-json").GetAwaiter().GetResult()
+        response1.EnsureSuccessStatusCode() |> ignore
+
+        printfn "[2/3] Uploading '%s' to https://gordianbook.art/gordian.php ..." inputTwee
         try
-            printfn "[1/3] Fetching session from https://gordianbook.art/load-json ..."
-            let code1 =
-                runProcess "curl" [
-                    "-sS"; "-L"
-                    "-c"; cookieJar
-                    "https://gordianbook.art/load-json"
-                    "-o"; "/dev/null"
-                ] None
-            if code1 <> 0 then
-                eprintfn "curl (step 1) failed with exit code %d" code1
-                Environment.Exit(1)
+            use form = new MultipartFormDataContent()
+            form.Add(new StringContent "import-json", "mode")
+            form.Add(new StringContent "", "story-json")
 
-            printfn "[2/3] Uploading '%s' to https://gordianbook.art/gordian.php ..." inputTwee
-            let filename = Path.GetFileName(inputTwee)
-            let formFileValue = sprintf "@%s;type=application/octet-stream;filename=%s" inputTwee filename
-            let code2 =
-                runProcess "curl" [
-                    "-sS"; "-L"
-                    "-b"; cookieJar
-                    "-c"; cookieJar
-                    "-X"; "POST"
-                    "https://gordianbook.art/gordian.php"
-                    "-H"; "Origin: https://gordianbook.art"
-                    "-H"; "Referer: https://gordianbook.art/load-json"
-                    "-F"; "mode=import-json"
-                    "-F"; "story-json="
-                    "-F"; (sprintf "story-json-upload=%s" formFileValue)
-                ] None
-            if code2 <> 0 then
-                eprintfn "Warning: curl upload exited with code %d (continuing to try download)..." code2
+            use fileStream = File.OpenRead inputTwee
+            use fileContent = new StreamContent(fileStream)
+            fileContent.Headers.ContentType <- MediaTypeHeaderValue "application/octet-stream"
+            form.Add(fileContent, "story-json-upload", Path.GetFileName inputTwee)
 
-            printfn "[3/3] Downloading PDF from https://gordianbook.art/pdf ..."
-            let code3 =
-                runProcess "curl" [
-                    "-sS"; "-L"
-                    "-b"; cookieJar
-                    "https://gordianbook.art/pdf"
-                    "-o"; outputPdf
-                ] None
-            if code3 <> 0 then
-                eprintfn "curl (step 3) failed with exit code %d" code3
-                Environment.Exit(1)
+            use response2 = http.PostAsync("https://gordianbook.art/gordian.php", form).GetAwaiter().GetResult()
+            if not response2.IsSuccessStatusCode then
+                eprintfn "Warning: upload returned HTTP %d (continuing to try download)..." (int response2.StatusCode)
+        with ex ->
+            eprintfn "Warning: upload failed: %s (continuing to try download)..." ex.Message
 
-            if File.Exists(outputPdf) then
-                printfn "Done: %s" outputPdf
-            else
-                eprintfn "Error: output file was not created: %s" outputPdf
-                Environment.Exit(1)
-        finally
-            try File.Delete(cookieJar) with _ -> ()
+        printfn "[3/3] Downloading PDF from https://gordianbook.art/pdf ..."
+        use response3 = http.GetAsync("https://gordianbook.art/pdf", HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult()
+        response3.EnsureSuccessStatusCode() |> ignore
+
+        use responseStream = response3.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+        use outputStream = File.Create outputPdf
+        responseStream.CopyToAsync(outputStream).GetAwaiter().GetResult()
+
+        if File.Exists outputPdf then
+            printfn "Done: %s" outputPdf
+        else
+            eprintfn "Error: output file was not created: %s" outputPdf
+            Environment.Exit 1
     with ex ->
         eprintfn "Error: %s" ex.Message
         Environment.Exit(1)
