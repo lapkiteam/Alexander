@@ -56,8 +56,35 @@ let downloadPdf outputPdf (http: HttpClient) =
     use outputStream = File.Create outputPdf
     responseStream.CopyToAsync outputStream |> getResult'
 
-let convert sdf =
-    sdf
+let convert outputPdfPath inputTweePath =
+    let handler = new HttpClientHandler()
+    handler.CookieContainer <- CookieContainer()
+    handler.AllowAutoRedirect <- true
+
+    use http = new HttpClient(handler)
+    http.DefaultRequestHeaders.Add(
+        "Origin",
+        "https://gordianbook.art"
+    )
+    http.DefaultRequestHeaders.TryAddWithoutValidation(
+        "Referer",
+        "https://gordianbook.art/load-json"
+    ) |> ignore
+
+    printfn "[1/3] Fetching session from https://gordianbook.art/load-json ..."
+
+    fetchSession http
+
+    printfn "[2/3] Uploading '%s' to https://gordianbook.art/gordian.php ..." inputTweePath
+    try
+        upload inputTweePath http
+    with ex ->
+        eprintfn "Warning: upload failed: %s (continuing to try download)..."
+            ex.Message
+
+    printfn "[3/3] Downloading PDF from https://gordianbook.art/pdf ..."
+
+    downloadPdf outputPdfPath http
 
 do
     try
@@ -92,34 +119,7 @@ do
             eprintfn "Error: input file not found: %s" inputTwee
             Environment.Exit 1
 
-        let handler = new HttpClientHandler()
-        handler.CookieContainer <- CookieContainer()
-        handler.AllowAutoRedirect <- true
-
-        use http = new HttpClient(handler)
-        http.DefaultRequestHeaders.Add(
-            "Origin",
-            "https://gordianbook.art"
-        )
-        http.DefaultRequestHeaders.TryAddWithoutValidation(
-            "Referer",
-            "https://gordianbook.art/load-json"
-        ) |> ignore
-
-        printfn "[1/3] Fetching session from https://gordianbook.art/load-json ..."
-
-        fetchSession http
-
-        printfn "[2/3] Uploading '%s' to https://gordianbook.art/gordian.php ..." inputTwee
-        try
-            upload inputTwee http
-        with ex ->
-            eprintfn "Warning: upload failed: %s (continuing to try download)..."
-                ex.Message
-
-        printfn "[3/3] Downloading PDF from https://gordianbook.art/pdf ..."
-
-        downloadPdf outputPdf http
+        convert outputPdf inputTwee
 
         if File.Exists outputPdf then
             printfn "Done: %s" outputPdf
@@ -128,4 +128,4 @@ do
             Environment.Exit 1
     with ex ->
         eprintfn "Error: %s" ex.Message
-        Environment.Exit(1)
+        Environment.Exit 1
