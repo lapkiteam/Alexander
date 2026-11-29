@@ -14,6 +14,22 @@ module Helpers =
 open Helpers
 
 module GordianBookApi =
+    let create () =
+        let handler = new HttpClientHandler()
+        handler.CookieContainer <- CookieContainer()
+        handler.AllowAutoRedirect <- true
+
+        let http = new HttpClient(handler)
+        http.DefaultRequestHeaders.Add(
+            "Origin",
+            "https://gordianbook.art"
+        )
+        http.DefaultRequestHeaders.TryAddWithoutValidation(
+            "Referer",
+            "https://gordianbook.art/load-json"
+        ) |> ignore
+        http
+
     let fetchSession (http: HttpClient) =
         use response =
             http.GetAsync "https://gordianbook.art/load-json"
@@ -58,19 +74,7 @@ module GordianBookApi =
         responseStream.CopyToAsync outputStream |> getResult'
 
     let convert outputPdfPath inputTweePath =
-        let handler = new HttpClientHandler()
-        handler.CookieContainer <- CookieContainer()
-        handler.AllowAutoRedirect <- true
-
-        use http = new HttpClient(handler)
-        http.DefaultRequestHeaders.Add(
-            "Origin",
-            "https://gordianbook.art"
-        )
-        http.DefaultRequestHeaders.TryAddWithoutValidation(
-            "Referer",
-            "https://gordianbook.art/load-json"
-        ) |> ignore
+        use http = create ()
 
         printfn "[1/3] Fetching session from https://gordianbook.art/load-json ..."
 
