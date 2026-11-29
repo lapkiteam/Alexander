@@ -20,6 +20,8 @@
 #load "./lib/GamebookGenerator/src/Twine/ParagraphBody.fs"
 #load "./lib/GamebookGenerator/src/Twine/Paragraph.fs"
 #load "./lib/GamebookGenerator/src/Twine/Document.fs"
+#load "./src/GordianBookApi.fsx"
+open GordianBookApi
 open GamebookGenerator.Core.Parser
 open GamebookGenerator.Twine
 open Twine.Twee.FSharp
@@ -27,6 +29,7 @@ open Twine.Twee.FSharp.Printer
 open Twine.SugarCube.FSharp
 open Twine.SugarCube.FSharp.Printer
 open Twine.SugarCube.FSharp.Helpers
+open System.IO
 
 module PassageBody =
     let ofLines =
@@ -210,5 +213,16 @@ let duplicates () =
     )
 
 do
-    convert PageSize.A4P "Александр-A4P.twee"
-    convert PageSize.A5 "Александр-A5.twee"
+    let convert2 pageSize dir fileName =
+        let tweePath = $"{dir}/{fileName}.twee"
+        convert pageSize tweePath
+        tweePath
+        |> GordianBookApi.convert (
+            Path.ChangeExtension(tweePath, ".pdf")
+        )
+
+    let distPath = "dist"
+    Directory.CreateDirectory distPath |> ignore
+
+    convert2 PageSize.A4P distPath "Александр-A4P"
+    convert2 PageSize.A5 distPath "Александр-A5"
