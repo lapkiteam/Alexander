@@ -212,17 +212,27 @@ let duplicates () =
         |> printfn "%s"
     )
 
-do
-    let convert2 pageSize dir fileName =
-        let tweePath = $"{dir}/{fileName}.twee"
-        convert pageSize tweePath
-        tweePath
-        |> GordianBookApi.convert (
+let tweeToPdf pdfPathOpt tweePath =
+    tweePath
+    |> GordianBookApi.convert (
+        pdfPathOpt
+        |> Option.defaultWith (fun () ->
             Path.ChangeExtension(tweePath, ".pdf")
         )
+    )
 
-    let distPath = "dist"
+let convertAll distPath =
+    let convert pageSize dir fileName =
+        let tweePath = $"{dir}/{fileName}.twee"
+        convert pageSize tweePath
+        tweeToPdf None tweePath
+
     Directory.CreateDirectory distPath |> ignore
 
-    convert2 PageSize.A4P distPath "Александр-A4P"
-    convert2 PageSize.A5 distPath "Александр-A5"
+    convert PageSize.A4P distPath "Александр-A4P"
+    convert PageSize.A5 distPath "Александр-A5"
+
+do
+    let distPath = "dist"
+    convertAll distPath
+    // tweeToPdf None $"{distPath}/Александр-A4P.twee"
