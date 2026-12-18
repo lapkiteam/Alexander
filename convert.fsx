@@ -205,6 +205,19 @@ type Error =
     | MoveFirstParagraphToBottom
 
 let convert pageSize path =
+    let introRemoveStartAction (intro: Passage<PassageBody>) =
+        let rec loop acc = function
+            | [last: Line] ->
+                List.rev acc
+            | x::xs ->
+                loop (x::acc) xs
+            | [] ->
+                List.rev acc
+        { intro with
+            Body =
+                loop [] intro.Body
+        }
+
     Document.parseFile @"src/Александр.txt"
     |> Result.mapError Error.Parser
     |> Result.map (fun (result, _, _) -> result)
@@ -212,6 +225,11 @@ let convert pageSize path =
     |> Result.bind (
         moveParagraphToBottom firstParagraphName
         >> Option.toResult Error.MoveFirstParagraphToBottom
+    )
+    |> Result.map (
+        function
+        | x::xs -> introRemoveStartAction x :: xs
+        | [] -> []
     )
     |> Result.map (fun document ->
         let document =
