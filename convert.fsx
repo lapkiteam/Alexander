@@ -30,10 +30,31 @@ open Twine.SugarCube.FSharp
 open Twine.SugarCube.FSharp.Printer
 open Twine.SugarCube.FSharp.Helpers
 open System.IO
+open FsharpMyExtension.Collections
+
+module Option =
+    let toResult error = function
+        | Some x -> Ok x
+        | None -> Error error
 
 module PassageBody =
     let ofLines =
         List.map (fun str -> line [text str])
+
+[<RequireQualifiedAccess>]
+module Document =
+    let tryFindWithRest paragraphName (document: Document<PassageBody>) =
+        let head, tail =
+            document
+            |> List.takeWhileRest (fun x ->
+                x.Header.Name <> paragraphName)
+        match tail with
+        | [] -> None
+        | paragraph::tail ->
+            if paragraph.Header.Name <> paragraphName then
+                None
+            else
+                Some (head, paragraph, tail)
 
 let storyTitle title : Passage<PassageBody> =
     {
@@ -163,14 +184,35 @@ let gbFrontCover title slogan author : Passage<PassageBody> =
         ]
     }
 
+let moveParagraphToBottom paragraphName (document: Document<PassageBody>) =
+    Document.tryFindWithRest paragraphName document
+    |> Option.map (fun (head, p, tail) ->
+        [
+            yield! head
+            yield! tail
+            p
+        ]
+    )
+
 let bookName = "Александр"
 let bookSlogan = "Как бороться с тиранами,<br>но случайно стать одним из них"
 let author = "Пётр Прокошев"
+let firstParagraphName = "1"
+
+[<RequireQualifiedAccess>]
+type Error =
+    | Parser of string * FParsec.Error.ParserError * unit
+    | MoveFirstParagraphToBottom
 
 let convert pageSize path =
     Document.parseFile @"src/Александр.txt"
+    |> Result.mapError Error.Parser
     |> Result.map (fun (result, _, _) -> result)
     |> Result.map Document.toTwine
+    |> Result.bind (
+        moveParagraphToBottom firstParagraphName
+        >> Option.toResult Error.MoveFirstParagraphToBottom
+    )
     |> Result.map (fun document ->
         let document =
             match document with
