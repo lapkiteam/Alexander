@@ -2,14 +2,16 @@
 
 ## Преобразование в PDF
 
-* Преобразовать в twee:
+```bash
+./convert.fsx
+```
 
-  ```bash
-  ./convert.fsx
-  ```
+Преобразовывает `src/Александр.txt` в twee и pdf разных размеров страниц: A4P и A5. В итоге получается такое:
 
-* Перейти на страницу [Import Game](https://gordianbook.art/load-json)
-* Импортировать `Александр.twee`
-* Нажать кнопку "Import"
-* Перейти на страницу [Export Gamebook PDF](https://gordianbook.art/pdf)
-* Сохранить документ
+```tree
+dist/
+├── Александр-A4P.pdf
+├── Александр-A4P.twee
+├── Александр-A5.pdf
+└── Александр-A5.twee
+```
